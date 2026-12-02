@@ -23,6 +23,12 @@ export function buildDirectStreamUrl(camera: { ip: string; kasaEmail: string; ka
   return `https://${camera.ip}:19443/https/stream/mixed?video=h264&audio=g711&resolution=hd`;
 }
 
+export function buildKasaAuthHeader(camera: { kasaEmail: string; kasaPassword: string }): string {
+  const encodedPassword = Buffer.from(camera.kasaPassword, 'utf8').toString('base64');
+  const authToken = Buffer.from(`${camera.kasaEmail}:${encodedPassword}`, 'utf8').toString('base64');
+  return `Authorization: Basic ${authToken}\r\n`;
+}
+
 export class KasaCameraStreamDelegate implements CameraStreamingDelegate {
   private ffmpegProcesses: Map<string, ChildProcess> = new Map();
   private pendingSessions: Map<string, SessionInfo> = new Map();
@@ -38,9 +44,8 @@ export class KasaCameraStreamDelegate implements CameraStreamingDelegate {
   ) {
     this.streamUrl = buildDirectStreamUrl(camera);
     // Kasa streamd expects the account password base64-encoded inside Basic auth.
-    const encodedPassword = Buffer.from(camera.kasaPassword, 'utf8').toString('base64');
-    this.authToken = Buffer.from(`${camera.kasaEmail}:${encodedPassword}`, 'utf8').toString('base64');
-    this.authHeader = `Authorization: Basic ${this.authToken}\r\n`;
+    this.authHeader = buildKasaAuthHeader(camera);
+    this.authToken = this.authHeader.slice('Authorization: Basic '.length).trim();
   }
 
   handleSnapshotRequest(request: SnapshotRequest, callback: SnapshotRequestCallback): void {
